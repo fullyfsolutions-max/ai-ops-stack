@@ -1,0 +1,103 @@
+# SIMPLIFIED DOCKER COMPOSE FOR NON-TECHNICAL USERS
+# Just copy this, save as docker-compose.yml, and run:
+# docker-compose up -d
+
+version: '3.8'
+
+services:
+  # ===== n8n (Workflow Automation) =====
+  n8n:
+    image: n8nio/n8n
+    ports:
+      - "5678:5678"  # Open browser to http://localhost:5678
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=change-me
+      - N8N_EDITOR_BASE_URL=http://localhost:5678
+      - WEBHOOK_TUNNEL_URL=http://n8n:5678/
+    volumes:
+      - n8n_storage:/home/node/.n8n
+    networks:
+      - ai-stack
+    restart: unless-stopped
+
+  # ===== MySQL (Database for EspoCRM) =====
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=change-me
+      - MYSQL_DATABASE=espocrm
+      - MYSQL_USER=espocrm
+      - MYSQL_PASSWORD=change-me
+    volumes:
+      - mysql_storage:/var/lib/mysql
+    networks:
+      - ai-stack
+    restart: unless-stopped
+
+  # ===== EspoCRM (Customer Database) =====
+  espocrm:
+    image: espocrm/espocrm
+    ports:
+      - "8080:80"  # Open browser to http://localhost:8080
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_DATABASE=espocrm
+      - MYSQL_USER=espocrm
+      - MYSQL_PASSWORD=change-me
+    depends_on:
+      - mysql
+    volumes:
+      - espocrm_storage:/var/www/html
+    networks:
+      - ai-stack
+    restart: unless-stopped
+
+  # ===== ERPNext (Accounting & Operations) =====
+  erpnext-db:
+    image: mariadb:10.6
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=change-me
+      - MYSQL_DATABASE=erpnext
+    volumes:
+      - erpnext_db:/var/lib/mysql
+    networks:
+      - ai-stack
+    restart: unless-stopped
+
+  erpnext:
+    image: frappe/erpnext:v14-latest
+    ports:
+      - "8000:8000"  # Open browser to http://localhost:8000
+    environment:
+      - DB_HOST=erpnext-db
+      - DB_NAME=erpnext
+      - DB_PASSWORD=change-me
+      - FRAPPE_USER=Administrator
+      - FRAPPE_PASSWORD=change-me
+      - MARIADB_ROOT_PASSWORD=change-me
+    depends_on:
+      - erpnext-db
+    volumes:
+      - erpnext_storage:/home/frappe/frappe-bench
+    networks:
+      - ai-stack
+    restart: unless-stopped
+
+# ===== NETWORKS & VOLUMES =====
+networks:
+  ai-stack:
+    driver: bridge
+
+volumes:
+  n8n_storage:
+  mysql_storage:
+  espocrm_storage:
+  erpnext_db:
+  erpnext_storage:
